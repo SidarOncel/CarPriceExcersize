@@ -154,3 +154,152 @@ import seaborn as sns
 # Plot the distribution of predicted values using test data vs. test data distribution
 #Title = "Distribution Plot of Predicted Values using Test Data vs. Test Data Distribution"
 #DistributionPlot(y_test, y_hat_test, "Actual Values (Test)", "Predicted Values (Test)", Title)
+
+# Model didn't perform well (due to noise probably), we will use polynomial regression
+
+from sklearn.preprocessing import PolynomialFeatures  
+
+x_train, x_test, y_train, y_test = train_test_split(x_data,y_data,test_size=0.45,random_state=0)
+
+#Perform degree 5 polynomial transfromation on the feature horsepower
+
+pf = PolynomialFeatures(degree=5) # Polynomial feature matrix
+x_train_poly = pf.fit_transform(x_train[['horsepower']])
+x_test_poly = pf.fit_transform(x_test[['horsepower']])
+
+# Create a Linear Regression object
+lr_poly = LinearRegression()
+
+# Fit the model to the training data
+lr_poly.fit(x_train_poly,y_train)
+
+# Predict using the test data
+y_hat_poly = lr_poly.predict(x_test_poly)
+
+# Calculate the first 5 predictions
+#print("First 5 predictions using polynomial regression:", y_hat_poly[:5])
+
+# Compare the predicted values with the actual values
+
+#print("First 5 actual values:", y_test[:5].values)
+
+# Display the training and test data along with the predicted values
+#PollyPlot(x_train[['horsepower']],x_test[['horsepower']], y_train, y_test, lr_poly, pf)
+#plt.show()
+
+# Calculate the R^2 score for the polynomial regression model
+r2_score_train = lr_poly.score(x_train_poly, y_train)
+#print("R^2 score for training data polynomial regression model:",r2_score_train)
+
+r2_score_test = lr_poly.score(x_test_poly, y_test)
+#print("R^2 score for test data polynomial regression model:",r2_score_test)  #Negative R^2 score indicates a poor fit (overfitting)
+
+
+#Lets see how the R^2 score changes with the degree of the polynomial
+
+Rsqr_test = []
+
+order = [1,2,3,4,5,6,7,8]
+for i in order:
+    pf = PolynomialFeatures(degree=i)
+
+    x_train_poly = pf.fit_transform(x_train[['horsepower']])
+
+    x_test_poly = pf.fit_transform(x_test[['horsepower']])
+
+    lr_poly.fit(x_train_poly, y_train)
+    Rsqr_test.append(lr_poly.score(x_test_poly, y_test))
+
+    max_r2 = max(Rsqr_test)
+
+for i in order:
+    if Rsqr_test[i-1] == max_r2:
+        print(f"Biggest R^2 score value is {max_r2} for degree {i} polynomial regression model.")
+
+# plt.plot(order, Rsqr_test)
+# plt.xlabel('Order of the Polynomial')
+# plt.ylabel('R^2 Score')
+# plt.title('R^2 Using Test Data')
+# plt.show()
+
+#Lets perform a degree 2 polynomial transformation on multiple features
+
+pf = PolynomialFeatures(degree=2)
+x_train_poly = pf.fit_transform(x_train[['horsepower', 'curb-weight', 'engine-size', 'highway-mpg','normalized-losses','symboling']])
+x_test_poly = pf.fit_transform(x_test[['horsepower', 'curb-weight', 'engine-size', 'highway-mpg','normalized-losses','symboling']])
+
+# Lets import ridge from linear_model module
+
+from sklearn.linear_model import Ridge
+
+# Create a Ridge regression object , setting the alpha parameter to 0.1
+RidgeModel = Ridge(alpha=0.1)
+
+# Fit the model to the training data
+RidgeModel.fit(x_train_poly, y_train)
+
+# Similar to the other models, we can obtain a prediction with predict
+yhat_ridge = RidgeModel.predict(x_test_poly)
+
+#Lets compare the predicted values with the actual values
+#print("First 5 predicted values using Ridge regression:", yhat_ridge[:5])
+#print("First 5 actual values:", y_test[:5].values)
+
+# Select the alpha parameter so that minimize the error
+
+# Creata a loop to find the best alpha value for Ridge regression
+from tqdm import tqdm
+
+Rsqu_test = []
+Rsqu_train = []
+dummy1 = []
+Alpha = 10 * np.array(range(0,1000))
+pbar = tqdm(Alpha)
+
+for alpha in pbar:
+    RigeModel = Ridge(alpha=alpha) 
+    RigeModel.fit(x_train_poly, y_train)
+    test_score, train_score = RigeModel.score(x_test_poly, y_test), RigeModel.score(x_train_poly, y_train)
+    
+    pbar.set_postfix({"Test Score": test_score, "Train Score": train_score})
+
+    Rsqu_test.append(test_score)
+    Rsqu_train.append(train_score)
+
+# Plot the R^2 scores for different alpha values
+# width = 12
+# height = 10
+# plt.figure(figsize=(width, height))
+
+# plt.plot(Alpha,Rsqu_test, label='validation data  ')
+# plt.plot(Alpha,Rsqu_train, 'r', label='training Data ')
+# plt.xlabel('alpha')
+# plt.ylabel('R^2')
+# plt.legend()
+# plt.show()
+
+RigeModel = Ridge(alpha=10) 
+RigeModel.fit(x_train_poly, y_train)
+print(RigeModel.score(x_test_poly, y_test))
+
+
+# Grid search for the best alpha value
+from sklearn.model_selection import GridSearchCV
+
+# Create a dictionary of the hyperparameters to search 
+parameters1 = [{'alpha': [0.001,0.1,1, 10, 100, 1000, 10000, 100000, 100000]}]
+print(parameters1)
+
+# Create a Ridge regression object
+RR = Ridge()
+
+# Create a ridged grid search object
+Grid1 = GridSearchCV(RR, parameters1, cv=4)
+
+# Fit the grid search object to the training data
+Grid1.fit(x_data[['horsepower', 'curb-weight', 'engine-size', 'highway-mpg']], y_data) #This object will find the best alpha value for the Ridge regression model
+
+BestRR = Grid1.best_estimator_ #We can assign the best estimator to variable BestRR
+
+# Test model on the test data
+print(BestRR.score(x_test[['horsepower', 'curb-weight', 'engine-size', 'highway-mpg']], y_test))
